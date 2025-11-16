@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Bolus Calculator High-AMPK / High-GLUT4 v6.3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #020617;
+      --card-soft: #020817;
+      --accent: #38bdf8;
+      --border: #1e293b;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --danger: #f97373;
+      --success: #4ade80;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #0b1220 0, #020617 55%, #000 100%);
+      color: var(--text);
+      padding: 12px;
+    }
+
+    .app {
+      max-width: 900px;
+      margin: 0 auto 40px auto;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 4px 0;
+      color: #e5e7eb;
+    }
+
+    .subtitle {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: linear-gradient(145deg, var(--card) 0, var(--card-soft) 100%);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      padding: 14px 14px 10px 14px;
+      margin-bottom: 12px;
+      box-shadow:
+        0 18px 40px rgba(15, 23, 42, 0.8),
+        0 0 0 1px rgba(15, 23, 42, 0.9);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .badge {
+      font-size: 0.65rem;
+      border-radius: 999px;
+      padding: 2px 8px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-accent {
+      background: rgba(45, 212, 191, 0.1);
+      border-color: rgba(45, 212, 191, 0.9);
+      color: #a5f3fc;
+    }
+
+    .badge-peak {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.95);
+      color: #e0f2fe;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    input[type="number"],
+    select {
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 6px 9px;
+      font-size: 0.8rem;
+      color: var(--text);
+      outline: none;
+      width: 100%;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border-radius: 999px;
+      border: none;
+      padding: 7px 16px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: radial-gradient(circle at top left, #0ea5e9 0, #0369a1 40%, #0f172a 100%);
+      color: white;
+      box-shadow:
+        0 12px 30px rgba(8, 47, 73, 0.9),
+        0 0 0 1px rgba(56, 189, 248, 0.4);
+    }
+
+    .btn span.icon { font-size: 1rem; }
+
+    .btn-secondary {
+      background: transparent;
+      border-radius: 999px;
+      border: 1px dashed rgba(148, 163, 184, 0.6);
+      color: var(--muted);
+      box-shadow: none;
+      padding: 6px 12px;
+      font-size: 0.75rem;
+    }
+
+    .results-block {
+      font-size: 0.8rem;
+      line-height: 1.35;
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      background: radial-gradient(circle at top, rgba(15, 23, 42, 0.7) 0, rgba(15, 23, 42, 0.9) 40%, #020617 100%);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      margin-bottom: 8px;
+    }
+
+    .results-block h3 {
+      font-size: 0.85rem;
+      margin: 0 0 4px 0;
+      color: #e5e7eb;
+    }
+
+    .results-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+
+    .results-label { color: var(--muted); }
+
+    .results-value { font-weight: 600; }
+
+    .results-value-strong {
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+
+    .results-value-green {
+      font-weight: 700;
+      color: var(--success);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--muted);
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+
+    .pill strong { color: #e5e7eb; }
+
+    .warnings {
+      font-size: 0.75rem;
+      margin-top: 4px;
+      padding: 6px 8px;
+      border-radius: var(--radius-md);
+      background: rgba(30, 64, 175, 0.5);
+      border: 1px solid rgba(129, 140, 248, 0.8);
+    }
+
+    .warnings ul {
+      padding-left: 18px;
+      margin: 3px 0 0 0;
+    }
+
+    .warnings li { margin-bottom: 2px; }
+
+    .mode-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .mode-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #e0f2fe;
+    }
+
+    .mode-name span {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    hr {
+      border: none;
+      border-top: 1px dashed rgba(51, 65, 85, 0.9);
+      margin: 8px 0;
+    }
+
+    .raw-toggle {
+      margin: 4px 0 6px 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .raw-toggle input {
+      width: 14px;
+      height: 14px;
+    }
+
+    .raw-block {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px dashed rgba(148, 163, 184, 0.4);
+      font-size: 0.75rem;
+      display: none;
+    }
+
+    .raw-block div {
+      margin-bottom: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header style="margin-bottom: 10px;">
+      <h1>Bolus Calculator High-AMPK / High-GLUT4 v6.3</h1>
+      <div class="subtitle">
+        Morning Default / New Day, mini→extended, округление (0.05 / 0.1), без графиков.
+      </div>
+    </header>
+
+    <!-- ВХОДНЫЕ ДАННЫЕ -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Входные данные</div>
+        <span class="badge badge-accent">Input</span>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="bg">Текущий сахар (mg/dL)</label>
+          <input type="number" id="bg" value="115" />
+        </div>
+        <div class="field">
+          <label for="target">Целевой сахар (mg/dL)</label>
+          <input type="number" id="target" value="100" />
+        </div>
+        <div class="field">
+          <label for="carbs">Углеводы (г)</label>
+          <input type="number" id="carbs" value="30" />
+        </div>
+        <div class="field">
+          <label for="iob">Активный инсулин (IOB, ед.)</label>
+          <input type="number" step="0.1" id="iob" value="0" />
+        </div>
+        <div class="field">
+          <label for="timeofday">Время суток</label>
+          <select id="timeofday">
+            <option value="morning">Утро</option>
+            <option value="day" selected>День</option>
+            <option value="evening">Вечер / Ночь</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fatmeal">Жирная / сложная еда (тхина, майонез, жареное и т.п.)</label>
+          <select id="fatmeal">
+            <option value="no">Нет</option>
+            <option value="yes" selected>Да (fat meal)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="chia">Чия в блюде</label>
+          <select id="chia">
+            <option value="no">Нет</option>
+            <option value="yes" selected>Да, есть чия</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="postex">Часы после тренировки</label>
+          <select id="postex">
+            <option value="none" selected>Нет тренировки в последние 8 ч</option>
+            <option value="0-2.5">0–2.5 ч после тренировки</option>
+            <option value="2.5-5">2.5–5 ч после тренировки</option>
+            <option value="5-8">5–8 ч после тренировки</option>
+            <option value="8plus">&gt; 8 ч после тренировки</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="activity">План активности после еды</label>
+          <select id="activity">
+            <option value="none" selected>Нет активности</option>
+            <option value="walk20">Лёгкая ходьба ≤ 30 мин</option>
+            <option value="walk60">Ходьба 30–60 мин</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top: 10px;" class="row">
+        <button class="btn" onclick="calculateBolus()">
+          <span class="icon">⚡</span>
+          <span>Рассчитать болюс</span>
+        </button>
+        <button class="btn-secondary" type="button" onclick="resetForm()">
+          Сбросить поля
+        </button>
+      </div>
+    </section>
+
+    <!-- РЕЖИМ + ПОДРОБНОСТИ -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">Режим и расчёты</div>
+        <span class="badge">Details</span>
+      </div>
+
+      <div class="results-block">
+        <div class="mode-label">Режим болюса</div>
+        <div class="mode-name" id="modeName">
+          — <span>(будет определён после расчёта)</span>
+        </div>
+      </div>
+
+      <div class="results-block" id="calcDetails">
+        <label class="raw-toggle">
+          <input type="checkbox" id="showRaw" onchange="toggleRaw()" />
+          <span>Показать подробные расчёты (raw)</span>
+        </label>
+        <div id="detailsContent" class="muted">
+          Нажми «Рассчитать болюс», чтобы увидеть расчёты.
+        </div>
+        <div id="rawBlock" class="raw-block"></div>
+      </div>
+    </section>
+<label class="raw-toggle">
+  <input type="checkbox" id="showModes" onchange="toggleModes()" />
+  <span>Показать все режимы болюса</span>
+</label>
+<div id="modesBlock" class="raw-block"></div>
+
+    <!-- ИТОГО БОЛЮС -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">ИТОГО Болюс</div>
+        <span class="badge badge-peak">Peak / Morning Ready</span>
+      </div>
+
+      <div class="results-block">
+        <h3>Общий болюс и распределение</h3>
+        <div class="results-row">
+          <div class="results-label">Общий болюс (итого):</div>
+          <div class="results-value-strong" id="totalBolus">—</div>
+        </div>
+        <div class="results-row">
+          <div class="results-label">Болюс на еду:</div>
+          <div class="results-value" id="foodBolusOut">—</div>
+        </div>
+        <div class="results-row">
+          <div class="results-label">Коррекция (по сахару):</div>
+          <div class="results-value" id="corrBolusOut">—</div>
+        </div>
+        <hr />
+        <div class="results-row">
+          <div class="results-label">Upfront (сразу):</div>
+          <div class="results-value-green" id="upfrontOut">—</div>
+        </div>
+        <div class="results-row">
+          <div class="results-label">Extended (включая mini):</div>
+          <div class="results-value-green" id="extendedOut">—</div>
+        </div>
+        <div class="results-row">
+          <div class="results-label">Длительность extended:</div>
+          <div class="results-value" id="extDurationOut">—</div>
+        </div>
+      </div>
+
+      <div class="warnings" id="warningsBox" style="display:none;">
+        <strong>Важные предупреждения</strong>
+        <ul id="warningsList"></ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function roundTo(x, step) {
+      return Math.round(x / step) * step;
+    }
+    function round05(x) { return Math.round(x * 20) / 20; } // 0.05
+    function round01(x) { return Math.round(x * 10) / 10; } // 0.1
+    function round1(x) { return Math.round(x * 10) / 10; }
+
+    function resetForm() {
+      document.getElementById('bg').value = 115;
+      document.getElementById('target').value = 100;
+      document.getElementById('carbs').value = 30;
+      document.getElementById('iob').value = 0;
+      document.getElementById('timeofday').value = 'day';
+      document.getElementById('fatmeal').value = 'yes';
+      document.getElementById('chia').value = 'yes';
+      document.getElementById('postex').value = 'none';
+      document.getElementById('activity').value = 'none';
+
+      document.getElementById('modeName').innerHTML =
+        '— <span>(будет определён после расчёта)</span>';
+      document.getElementById('detailsContent').innerHTML =
+        'Нажми «Рассчитать болюс», чтобы увидеть расчёты.';
+      document.getElementById('rawBlock').style.display = 'none';
+      document.getElementById('rawBlock').innerHTML = '';
+      document.getElementById('showRaw').checked = false;
+      document.getElementById('totalBolus').textContent = '—';
+      document.getElementById('foodBolusOut').textContent = '—';
+      document.getElementById('corrBolusOut').textContent = '—';
+      document.getElementById('upfrontOut').textContent = '—';
+      document.getElementById('extendedOut').textContent = '—';
+      document.getElementById('extDurationOut').textContent = '—';
+      document.getElementById('warningsBox').style.display = 'none';
+      document.getElementById('warningsList').innerHTML = '';
+    }
+
+    function toggleRaw() {
+      const chk = document.getElementById('showRaw');
+      const raw = document.getElementById('rawBlock');
+      raw.style.display = chk.checked ? 'block' : 'none';
+    }
+
+    function calculateBolus() {
+      const bg = parseFloat(document.getElementById('bg').value || '0');
+      const target = parseFloat(document.getElementById('target').value || '0');
+      const carbs = parseFloat(document.getElementById('carbs').value || '0');
+      const iob = parseFloat(document.getElementById('iob').value || '0');
+
+      const timeOfDay = document.getElementById('timeofday').value;
+      const fatMeal = document.getElementById('fatmeal').value === 'yes';
+      const hasChia = document.getElementById('chia').value === 'yes';
+      const postEx = document.getElementById('postex').value;
+      const activity = document.getElementById('activity').value;
+
+      const detailsLines = [];
+      const warnings = [];
+
+      // БАЗОВЫЕ ICR/ISF
+      let ICR = 12;
+      let ISF = 40;
+
+      if (timeOfDay === 'morning' || postEx === '0-2.5') {
+        ICR = 10;
+        detailsLines.push('ICR = 1:10 (утро или 0–2.5 ч после тренировки).');
+      } else {
+        ICR = 12;
+        detailsLines.push('ICR = 1:12 (обычное состояние).');
+// ↓↓↓ МОДИФИКАТОР ЖИРНАЯ / СЛОЖНАЯ ЕДА → ICR - 1 ↓↓↓
+if (fatMeal) {
+  const beforeICR = ICR;
+  ICR = Math.max(5, ICR - 1); // не даём упасть ниже 1:5
+  detailsLines.push(`Жирная / сложная еда: ICR ${beforeICR} → ${ICR}`);
+}
+// ↑↑↑ Конец модификатора жирной еды ↑↑↑
+
+      }
+
+      if (postEx === '0-2.5') {
+        ISF = 28;
+        detailsLines.push('ISF = 28 (0–2.5 ч после тренировки, повышенная чувствительность).');
+      } else if (postEx === '2.5-5') {
+        ISF = 35;
+        detailsLines.push('ISF = 35 (2.5–5 ч после тренировки).');
+      } else {
+        ISF = 40;
+        detailsLines.push('ISF = 40 (обычное состояние).');
+      }
+
+      // Болюс на еду (base)
+      let foodBolusBase = carbs > 0 ? carbs / ICR : 0;
+      detailsLines.push(`Болюс на еду (base): ${carbs} / ${ICR} = ${foodBolusBase.toFixed(2)} ед.`);
+
+      // Коррекция по сахару
+      let deltaBG = bg - target;
+      let corrBolus = 0;
+      if (Math.abs(deltaBG) < 5) {
+        corrBolus = 0;
+        detailsLines.push('Коррекция: |BG - target| < 5 → коррекция ≈ 0 ед.');
+      } else {
+        corrBolus = deltaBG / ISF;
+        detailsLines.push(
+          `Коррекция: (${bg} - ${target}) / ${ISF} = ${corrBolus.toFixed(2)} ед.`
+        );
+      }
+
+      // Активность → корректируем только bolus на еду
+      let activityFactor = 1.0;
+      if (activity === 'walk20') {
+        activityFactor = 0.9;
+        detailsLines.push('Активность: лёгкая ходьба ≤30 мин → болюс на еду ×0.9.');
+      } else if (activity === 'walk60') {
+        activityFactor = 0.8;
+        detailsLines.push('Активность: ходьба 30–60 мин → болюс на еду ×0.8.');
+      }
+      let foodBolusAdj = foodBolusBase * activityFactor;
+      detailsLines.push(`Болюс на еду с учётом активности: ${foodBolusAdj.toFixed(2)} ед.`);
+// ↓↓↓ ЧИЯ: уменьшение bolus на еду на 10% ↓↓↓
+if (hasChia) {
+  const chiaFactor = 0.90; // -10%
+  const beforeChia = foodBolusAdj;
+  foodBolusAdj = foodBolusAdj * chiaFactor;
+  detailsLines.push(
+    `Чия в блюде: bolus ×0.90 → ${beforeChia.toFixed(2)} → ${foodBolusAdj.toFixed(2)} ед.`
+  );
+}
+// ↑↑↑ Конец блока ЧИЯ ↑↑↑
+
+
+      // База (до mini)
+      let baseTotal = foodBolusAdj + corrBolus;
+      detailsLines.push(`baseTotal (еда+коррекция, без mini): ${baseTotal.toFixed(2)} ед.`);
+
+      // РЕЖИМЫ
+      let modeName = 'Стандартный режим';
+      let baseUpfrontFrac = 1.0;
+      let baseExtFrac = 0.0;
+      let miniFactor = 0.0; // доля от foodBolusAdj → идёт в extended
+      let extHours = 0.0;
+      let isPeakKiller = false;
+
+      if (timeOfDay === 'morning') {
+        if (bg < 90) {
+          modeName = 'Утро: консервативный (100% upfront, без mini/extended)';
+          baseUpfrontFrac = 1.0;
+          baseExtFrac = 0.0;
+          miniFactor = 0.0;
+          extHours = 0.0;
+          detailsLines.push('BG < 90 → только upfront, без mini и extended.');
+        } else if (bg >= 90 && bg <= 120) {
+          modeName = 'Morning Default: 90% upfront + 10% extended + mini≈7% (в extended)';
+          baseUpfrontFrac = 0.90;
+          baseExtFrac = 0.10;
+          miniFactor = 0.07;
+          extHours = 0.5;
+          detailsLines.push('Morning Default: base 90/10, mini≈7% от bolus на еду → в extended.');
+        } else {
+          let chosenMini = 0.07;
+          if (bg > 140) chosenMini = 0.10;
+          miniFactor = chosenMini;
+          modeName = `New Day: 100% upfront + mini≈${Math.round(chosenMini * 100)}% (extended)`;
+          baseUpfrontFrac = 1.0;
+          baseExtFrac = 0.0;
+          extHours = 0.5;
+          detailsLines.push(`New Day: BG>120 → mini≈${Math.round(chosenMini * 100)}% от bolus на еду, всё в extended.`);
+        }
+        warnings.push('Утро: ❌ НЕЛЬЗЯ ходить 0–60 мин после завтрака (High-AMPK фенотип).');
+      } else {
+        // НЕ утро: Peak Killer, дневные/вечерние
+        if (
+          fatMeal &&
+          hasChia &&
+          timeOfDay !== 'morning' &&
+          bg >= 75 &&
+          bg <= 95
+        ) {
+          isPeakKiller = true;
+          modeName = 'Peak Killer Mode (fat+chia)';
+          const peakICR = ICR * 0.85;
+          detailsLines.push(`Peak Killer: эффективный ICR≈1:${peakICR.toFixed(1)} (усиленный bolus на еду).`);
+          foodBolusAdj = carbs > 0 ? (carbs / peakICR) * activityFactor : 0;
+          detailsLines.push(`Новый bolus на еду (Peak Killer + активность): ${foodBolusAdj.toFixed(2)} ед.`);
+          baseTotal = foodBolusAdj + corrBolus;
+          detailsLines.push(`baseTotal (Peak Killer): ${baseTotal.toFixed(2)} ед.`);
+          baseUpfrontFrac = 0.35;
+          baseExtFrac = 0.65;
+          miniFactor = 0.0;
+          extHours = 3.5;
+        } else {
+          if (timeOfDay === 'day' || timeOfDay === 'evening') {
+            if (fatMeal && hasChia) {
+              modeName = 'Fat+Chia режим (мягкий extended)';
+              baseUpfrontFrac = 0.45;
+              baseExtFrac = 0.55;
+              miniFactor = 0.0;
+              extHours = 3.0;
+              detailsLines.push('Fat+Chia: Upfront≈45%, Extended≈55% на 3 ч.');
+            } else if (fatMeal && !hasChia) {
+              modeName = 'Fat режим (без чия)';
+              baseUpfrontFrac = 0.70;
+              baseExtFrac = 0.30;
+              miniFactor = 0.0;
+              extHours = 2.5;
+              detailsLines.push('Fat без чия: 50/50 на 2.5 ч.');
+            } else {
+              if (carbs <= 25) {
+                modeName = 'Быстрая/простая еда (короткий bolus)';
+                baseUpfrontFrac = 0.90;
+                baseExtFrac = 0.10;
+                miniFactor = 0.0;
+                extHours = 1.0;
+                detailsLines.push('Простая еда: 90/10 на 1 ч.');
+              } else {
+                modeName = 'Стандартный bolus (длиннее еда без жира)';
+                baseUpfrontFrac = 0.80;
+                baseExtFrac = 0.20;
+                miniFactor = 0.0;
+                extHours = 1.5;
+                detailsLines.push('Стандарт: 80/20 на 1.5 ч.');
+              }
+            }
+          }
+        }
+      }
+// === FIX: Evening/Night: total extended always 30 minutes ===
+if (timeOfDay === 'evening') {
+  extHours = 0.5; // 30 минут
+  detailsLines.push('Вечер/Ночь: фиксированная длительность extended = 30 минут.');
+}
+
+      // MINI → идёт в extended
+      let miniDose = 0;
+      if (miniFactor > 0 && foodBolusAdj > 0) {
+        miniDose = foodBolusAdj * miniFactor;
+        detailsLines.push(
+          `Mini-extended: ${Math.round(miniFactor * 100)}% от bolus на еду = ${miniDose.toFixed(2)} ед. (целиком в extended).`
+        );
+      }
+
+      // Базовое распределение до IOB
+      let upfrontBaseDose = baseTotal * baseUpfrontFrac;
+      let extBaseDose = baseTotal * baseExtFrac;
+      let preIOB_total = upfrontBaseDose + extBaseDose + miniDose;
+      detailsLines.push(`preIOB_total (upfront+extended+mini): ${preIOB_total.toFixed(2)} ед.`);
+
+      // Учёт IOB → масштабируем пропорционально
+      let totalAfterIOB = preIOB_total - iob;
+      if (totalAfterIOB < 0) totalAfterIOB = 0;
+      let scale = preIOB_total > 0 ? totalAfterIOB / preIOB_total : 0;
+      detailsLines.push(`IOB=${iob.toFixed(2)} → scale=${scale.toFixed(3)}.`);
+
+      let upfrontRaw = upfrontBaseDose * scale;
+      let extendedRaw = (extBaseDose + miniDose) * scale;
+      let totalRaw = upfrontRaw + extendedRaw;
+
+      // ОКРУГЛЕНИЕ: Upfront/Extended → 0.05, Total → 0.1 (сумма округлённых)
+      let upfrontRounded = round05(upfrontRaw);
+      let extendedRounded = round05(extendedRaw);
+      let totalRounded = round01(upfrontRounded + extendedRounded);
+
+      // ОБНОВЛЯЕМ UI
+      document.getElementById('modeName').textContent = modeName;
+
+      let detailsHtml = '';
+      detailsHtml += `<div class="pill"><strong>ICR</strong> ≈ 1:${ICR}</div>`;
+      detailsHtml += `<div class="pill"><strong>ISF</strong> ≈ ${ISF} mg/dL / 1U</div>`;
+      detailsHtml += `<div class="pill"><strong>fat meal</strong> = ${fatMeal ? 'Да' : 'Нет'}</div>`;
+      detailsHtml += `<div class="pill"><strong>chia</strong> = ${hasChia ? 'Да' : 'Нет'}</div>`;
+      detailsHtml += '<hr />';
+      detailsLines.forEach((line) => {
+        detailsHtml += `<div>• ${line}</div>`;
+      });
+      document.getElementById('detailsContent').innerHTML = detailsHtml;
+
+      // RAW блок
+      const rawHtml = `
+        <div><strong>Raw upfront:</strong> ${upfrontRaw.toFixed(3)} ед.</div>
+        <div><strong>Raw extended (incl. mini):</strong> ${extendedRaw.toFixed(3)} ед.</div>
+        <div><strong>Raw total bolus:</strong> ${totalRaw.toFixed(3)} ед.</div>
+        <div><strong>Upfront rounded (0.05):</strong> ${upfrontRounded.toFixed(2)} ед.</div>
+        <div><strong>Extended rounded (0.05):</strong> ${extendedRounded.toFixed(2)} ед.</div>
+        <div><strong>Total rounded (0.1):</strong> ${totalRounded.toFixed(1)} ед.</div>
+      `;
+      document.getElementById('rawBlock').innerHTML = rawHtml;
+
+      // Вывод болюса на еду / коррекции (с округлением до 0.1)
+      document.getElementById('foodBolusOut').textContent = `${round1(foodBolusAdj)} ед.`;
+      document.getElementById('corrBolusOut').textContent = `${round1(corrBolus)} ед.`;
+
+      // Итоговый болюс и распределение
+      document.getElementById('totalBolus').textContent =
+        `${totalRounded.toFixed(1)} ед.`;
+      document.getElementById('upfrontOut').textContent =
+        `${upfrontRounded.toFixed(2)} ед.`;
+      document.getElementById('extendedOut').textContent =
+        `${extendedRounded.toFixed(2)} ед.`;
+      document.getElementById('extDurationOut').textContent =
+        extendedRounded > 0 && extHours > 0 ? `${extHours.toFixed(1)} ч` : '—';
+
+      // ПРЕДУПРЕЖДЕНИЯ
+      const warningsList = document.getElementById('warningsList');
+      warningsList.innerHTML = '';
+
+      if (timeOfDay === 'morning') {
+        warnings.push('Утро: ❌ НЕЛЬЗЯ ходить 0–60 мин после завтрака. Любая активность усиливает пик при High-AMPK фенотипе.');
+      }
+      if (isPeakKiller) {
+        warnings.push('Peak Killer Mode: режим для fat+chia при BG 75–95, чтобы гасить delayed-пики.');
+      }
+      if (bg < 75) {
+        warnings.push('BG < 75 mg/dL: сначала лечить гипо (быстрые углеводы), затем болюс.');
+      }
+// Вечер / ночь предупреждения
+if (timeOfDay === 'evening') {
+  warnings.push('❌ Ночной жор — это как кредит под 300% годовых для метаболизма.');
+  warnings.push('Прими рыбий жир — хоть кто-то должен поддерживать твой метаболизм.');
+}
+
+
+      if (warnings.length > 0) {
+        document.getElementById('warningsBox').style.display = 'block';
+        warnings.forEach((w) => {
+          const li = document.createElement('li');
+          li.textContent = w;
+          warningsList.appendChild(li);
+        });
+      } else {
+        document.getElementById('warningsBox').style.display = 'none';
+      }
+    }
+function toggleModes() {
+  const chk = document.getElementById('showModes');
+  const block = document.getElementById('modesBlock');
+
+  if (!chk.checked) {
+    block.style.display = 'none';
+    return;
+  }
+
+  block.style.display = 'block';
+
+  block.innerHTML = `
+    <div><strong>Morning Default</strong>: 90% upfront + 10% ext (0.5h) + mini 7%.</div>
+    <div><strong>New Day</strong>: 100% upfront + mini 7–10% (ext 0.5h).</div>
+    <div><strong>Утро BG < 90</strong>: 100% upfront, без extended.</div>
+    <hr>
+    <div><strong>Fat + Chia (Day)</strong>: 45% upfront / 55% extended (3h), ICR–1, chia –10% bolus.</div>
+    <div><strong>Fat без Chia</strong>: 70/30, extended 2.5h, ICR–1.</div>
+    <div><strong>Simple meal (≤25 g)</strong>: 90/10, ext 1h.</div>
+    <div><strong>Standard meal</strong>: 80/20, ext 1.5h.</div>
+    <hr>
+    <div><strong>Peak Killer</strong>: Upfront 35% / Extended 65% (3.5h). BG 75–95, fat+chia, не утро.</div>
+    <hr>
+    <div><strong>Evening/Night</strong>: Extended = 30 минут независимо от типа еды.</div>
+  `;
+}
+
+  </script>
+</body>
+</html>
